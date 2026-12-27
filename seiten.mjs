@@ -16,7 +16,9 @@ export const messen = `(() => { const d = document.documentElement; const im = [
   return { breiter: d.scrollWidth - innerWidth, breite: innerWidth, hoehe: innerHeight, seite: d.scrollHeight, sprache: d.lang,
     kaputteBilder: im.filter(i => i.complete && !i.naturalWidth && i.src).length,
     filme: [...document.querySelectorAll('video')].map(v => v.readyState + (v.error ? 'F' : '')).join(' '),
-    webgl: document.querySelectorAll('canvas').length, text: (document.body.innerText || '').trim().length }; })()`;
+    webgl: document.querySelectorAll('canvas').length,
+    zeiger: ['(pointer:coarse)', '(any-pointer:coarse)', '(pointer:fine)', '(hover:hover)'].filter(q => matchMedia(q).matches).join(' '),
+    grafik: (() => { try { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return 'kein WebGL2'; const x = g.getExtension('WEBGL_debug_renderer_info'); const n = x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); g.getExtension('WEBGL_lose_context')?.loseContext(); return n; } catch (e) { return String(e); } })(), text: (document.body.innerText || '').trim().length }; })()`;
 export const knopf = `(() => { const e = [...document.querySelectorAll('button,a')].filter(e => e.getBoundingClientRect().width > 0 &&
   /^(kontakt|so etwas f|anfrage|anfragen|offerte|demande|richiesta|enquiry|enquire)/i.test(e.textContent.trim())).pop();
   if (!e) return ''; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect();
