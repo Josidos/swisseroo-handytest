@@ -1,0 +1,76 @@
+name: Handytest
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: handytest, cancel-in-progress: true }
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy: { fail-fast: false, matrix: { teil: ['0/3', '1/3', '2/3'] } }
+    env: { TEIL: '${{ matrix.teil }}', GERAET: android-pixel7, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 6144M
+          disable-animations: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: node android.mjs
+      - if: always()
+        run: echo "NR=${TEIL%/*}" >> "$GITHUB_ENV"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'android-${{ env.NR }}', path: aus, if-no-files-found: ignore }
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 75
+    strategy: { fail-fast: false, matrix: { teil: ['0/3', '1/3', '2/3'] } }
+    env: { TEIL: '${{ matrix.teil }}', GERAET: iphone-simulator, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Simulator starten
+        run: |
+          SIM=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']; k=[(r,x) for r in sorted(d) if 'iOS' in r for x in d[r] if x['name'] in ('iPhone 16','iPhone 17')]
+          r,x=k[-1]; print(x['udid']); print(r,x['name'],file=sys.stderr)")
+          echo "SIM=$SIM" >> "$GITHUB_ENV"
+          xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" -b
+          sudo safaridriver --enable
+      - run: |
+          safaridriver -p 5555 & sleep 4
+          node iphone.mjs
+      - if: always()
+        run: echo "NR=${TEIL%/*}" >> "$GITHUB_ENV"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'iphone-${{ env.NR }}', path: aus, if-no-files-found: ignore }
+  ablegen:
+    needs: [android, iphone]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: ergebnis, merge-multiple: true }
+      - env: { TOKEN: '${{ github.token }}' }
+        run: |
+          cd ergebnis && find . -name '*.png' | wc -l
+          sudo apt-get install -y -qq imagemagick >/dev/null
+          find . -name '*.png' -print0 | xargs -0 -P4 -I{} sh -c 'convert "$1" -resize 50% -quality 80 "${1%.png}.jpg" && rm "$1"' _ {}
+          date -u > stand.txt; echo "$GITHUB_SHA" >> stand.txt
+          git init -q -b ergebnisse && git add -A
+          git -c user.name=handytest -c user.email=handytest@users.noreply.github.com commit -qm "Ergebnisse"
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" ergebnisse
