@@ -18,7 +18,7 @@ export const messen = `(() => { const d = document.documentElement; const im = [
     filme: [...document.querySelectorAll('video')].map(v => v.readyState + (v.error ? 'F' : '')).join(' '),
     webgl: document.querySelectorAll('canvas').length, text: (document.body.innerText || '').trim().length }; })()`;
 export const knopf = `(() => { const e = [...document.querySelectorAll('button,a')].filter(e => e.getBoundingClientRect().width > 0 &&
-  /^(anfrage|anfragen|offerte|demande|richiesta|enquiry|enquire)/i.test(e.textContent.trim())).pop();
+  /^(kontakt|so etwas f|anfrage|anfragen|offerte|demande|richiesta|enquiry|enquire)/i.test(e.textContent.trim())).pop();
   if (!e) return ''; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect();
   return JSON.stringify({ text: e.textContent.trim().slice(0, 40), b: Math.round(r.width), h: Math.round(r.height) }); })()`;
 export const knopfKlick = knopf.replace("return JSON", "e.click(); return JSON");
