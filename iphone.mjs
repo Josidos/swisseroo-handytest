@@ -7,7 +7,10 @@ const geraet = n => execFileSync('xcrun', ['simctl', 'io', sim, 'screenshot', `$
 const bild = async n => writeFileSync(`${ordner}/${n}.png`, Buffer.from(await d.takeScreenshot(), 'base64'));
 let d;
 const auf = async () => { d = await new Builder().usingServer('http://127.0.0.1:5555').withCapabilities({ browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': sim }).build(); await d.manage().setTimeouts({ pageLoad: 90000, script: 30000 }); };
-for (let i = 1; ; i++) try { await auf(); break; } catch (e) { console.log('Sitzung', i, e.name, e.message); try { geraet('sitzung-' + i); } catch {} if (i === 4) process.exit(1); await warte(20000); }
+// Safari einmal von Hand öffnen: der erste Start dauert im frischen Simulator oft länger, als der Treiber wartet.
+const safari = (...a) => { try { execFileSync('xcrun', ['simctl', ...a], { stdio: 'inherit', timeout: 180000 }); } catch (e) { console.log('Safari', a[0], e.message); } };
+safari('openurl', sim, 'https://swisseroo.ch/'); await warte(45000); geraet('safari-vorab'); safari('terminate', sim, 'com.apple.mobilesafari'); await warte(5000);
+for (let i = 1; ; i++) try { await auf(); break; } catch (e) { console.log('Sitzung', i, e.name, e.message); try { geraet('sitzung-' + i); } catch {} if (i === 8) process.exit(1); safari('openurl', sim, 'https://swisseroo.ch/'); await warte(30000); }
 const tief = async () => { await d.switchTo().defaultContent(); let n = 0; for (; n < 4; n++) { const f = await d.findElements(By.css('iframe')); if (!f.length) break; await d.switchTo().frame(f[f.length - 1]); } return n; };
 // Übergänge als Film des Simulators, dazu die längsten Bildabstände. Der Simulator rechnet ohne Grafikkarte: gut für Ablauf und Lage, nicht für Flüssigkeit.
 async function filmen(name, url, fertig, schritte) {
