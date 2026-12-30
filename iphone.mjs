@@ -9,25 +9,28 @@ let d;
 const auf = async () => { d = await new Builder().usingServer('http://127.0.0.1:5555').withCapabilities({ browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': sim }).build(); await d.manage().setTimeouts({ pageLoad: 90000, script: 30000 }); };
 for (let i = 1; ; i++) try { await auf(); break; } catch (e) { console.log('Sitzung', i, e.name, e.message); try { geraet('sitzung-' + i); } catch {} if (i === 4) process.exit(1); await warte(20000); }
 const tief = async () => { await d.switchTo().defaultContent(); let n = 0; for (; n < 4; n++) { const f = await d.findElements(By.css('iframe')); if (!f.length) break; await d.switchTo().frame(f[f.length - 1]); } return n; };
-// Tour Auralis: alle Übergänge als Film des Simulators, dazu die längsten Bildabstände
-try {
-  await d.get('https://josidos.github.io/swisseroo-touren-3/tour/tour-auralis/ansicht.html?l=de'); await warte(12000);
-  const film = spawn('xcrun', ['simctl', 'io', sim, 'recordVideo', '--codec=h264', '--force', `${ordner}/auralis.mp4`], { stdio: 'ignore' }); await warte(3000);
-  await d.executeScript('window.G=[];let v=performance.now();const f=t=>{G.push(Math.round(t-v));v=t;requestAnimationFrame(f)};requestAnimationFrame(f)');
-  const schritt = async (n, js) => {
-    await d.executeScript('G.length=0;' + js); const t = Date.now(); await warte(500);
-    while (Date.now() - t < 40000 && await d.executeScript("return document.querySelector('#app').hasAttribute('aria-busy')")) await warte(300);
-    const g = await d.executeScript('return G.slice(1)'); melde({ id: 'auralis-' + n, dauer: Date.now() - t, sicht: await d.executeScript("return document.querySelector('#app').dataset.view"), laengster: Math.max(...g), ueber50: g.filter(x => x > 50).length, bilder: g.length }); await warte(2500);
-  };
-  for (const e of ['19', '33']) {
-    await schritt(e + '-auf', `const w=document.querySelector('#floorChoice');w.value='${e}';w.dispatchEvent(new Event('change',{bubbles:true}))`);
-    await schritt(e + '-rein', "document.querySelector('#pRooms button').click()");
-    await schritt(e + '-wechsel', "document.querySelectorAll('#rbChips button')[1].click()");
-    await schritt(e + '-raus', "document.querySelector('#roomBar [data-action=back]').click()");
-    await schritt(e + '-zu', "document.querySelector('#unitPanel [data-action=back]').click()");
-  }
-  film.kill('SIGINT'); await warte(6000);
-} catch (e) { melde({ id: 'auralis', abbruch: e.message.slice(0, 250) }); }
+// Übergänge als Film des Simulators, dazu die längsten Bildabstände. Der Simulator rechnet ohne Grafikkarte: gut für Ablauf und Lage, nicht für Flüssigkeit.
+async function filmen(name, url, fertig, schritte) {
+  let film;
+  try {
+    await d.switchTo().defaultContent(); await d.get(url); await warte(12000);
+    film = spawn('xcrun', ['simctl', 'io', sim, 'recordVideo', '--codec=h264', '--force', `${ordner}/${name}.mp4`], { stdio: 'ignore' }); await warte(3000);
+    await d.executeScript('window.G=[];let v=performance.now();const f=t=>{G.push(Math.round(t-v));v=t;requestAnimationFrame(f)};requestAnimationFrame(f)');
+    for (const [n, js] of schritte) {
+      await d.executeScript('G.length=0;' + js); const t = Date.now(); await warte(800); let da = false;
+      while (Date.now() - t < 60000 && !(da = await d.executeScript('return ' + fertig))) await warte(300);
+      const g = await d.executeScript('return G.slice(1)'); melde({ id: `${name}-${n}`, dauer: Date.now() - t, fertig: da, laengster: Math.max(0, ...g), ueber50: g.filter(x => x > 50).length, bilder: g.length }); await warte(2500);
+      await bild(`${name}-${n}`);
+    }
+  } catch (e) { melde({ id: name, abbruch: e.message.slice(0, 250) }); }
+  film?.kill('SIGINT'); await warte(6000);
+}
+const klick = s => `document.querySelector('${s}').click()`;
+await filmen('film-aureve', 'https://josidos.github.io/swisseroo-touren-4/tour/maison-aureve/index.html?l=de', "(()=>{const s=__experience.state;return !s.entering&&!s.transitioning&&s.stage!=='video'&&s.stage!=='intro'})()", [
+  ['vorspann', klick('#intro-cta')], ['karte', klick('.floor-rail-btn[data-level="3"]')], ['eintritt', klick('[data-enter]')],
+  ['kueche', klick('.ma-weiter')], ['bad', klick('.ma-weiter')], ['zurueck1', klick('#pano-back')], ['zurueck2', klick('#pano-back')], ['fassade', klick('#pano-back')]]);
+await filmen('film-serralba', 'https://josidos.github.io/swisseroo-touren-3/tour/villa-serralba/ansicht.html?l=de#film-1', "document.querySelector('#film-1 video').ended", [
+  ['flugzeug', klick('#film-1 .deck button')]]);
 for (const s of await seiten()) {
   try {
     await d.switchTo().defaultContent(); const t0 = Date.now(); await d.get(s.url); const laden = Date.now() - t0;
