@@ -13,7 +13,8 @@ safari('openurl', sim, 'https://swisseroo.ch/'); await warte(45000); geraet('saf
 for (let i = 1; ; i++) try { await auf(); break; } catch (e) { console.log('Sitzung', i, e.name, e.message); try { geraet('sitzung-' + i); } catch {} if (i === 8) process.exit(1); safari('openurl', sim, 'https://swisseroo.ch/'); await warte(30000); }
 const neustart = async () => { for (let i = 1; i <= 5; i++) { try { execFileSync('killall', ['safaridriver'], { stdio: 'ignore' }); } catch {} safari('terminate', sim, 'com.apple.mobilesafari'); await warte(4000 * i);
   spawn('safaridriver', ['-p', '5555'], { stdio: 'ignore', detached: true }).unref(); await warte(4000); try { await auf(); return; } catch (e) { console.log('Neustart', i, e.message); } } console.log('Kein Safari mehr, Lauf beendet'); process.exit(1); };
-const tief = async () => { await d.switchTo().defaultContent(); let n = 0; for (; n < 4; n++) { const f = await d.findElements(By.css('iframe')); if (!f.length) break; await d.switchTo().frame(f[f.length - 1]); } return n; };
+// Safari verliert nach einem Bild manchmal den Rahmen («no such window»), obwohl die Seite läuft. Darum bis zu vier Versuche mit Pause.
+const tief = async () => { for (let v = 1; ; v++) try { await d.switchTo().defaultContent(); let n = 0; for (; n < 4; n++) { const f = await d.findElements(By.css('iframe')); if (!f.length) break; await d.switchTo().frame(f[f.length - 1]); } await d.executeScript('return 1'); return n; } catch (e) { if (v === 4) throw e; console.log('Rahmen verloren, Versuch', v, e.name); await warte(2500 * v); } };
 // Übergänge als Film des Simulators, dazu die längsten Bildabstände. Der Simulator rechnet ohne Grafikkarte: gut für Ablauf und Lage, nicht für Flüssigkeit.
 async function filmen(name, url, fertig, schritte) {
   let film;
@@ -50,7 +51,7 @@ for (const s of await seiten()) {
     const gang = []; let gangfehler;
     if (!s.id.startsWith('start') && /\/demo\//.test(s.url)) try {
       await tief(); await d.executeScript('scrollTo(0, 0)');
-      for (let i = 1; i <= 5; i++) { const t = await d.executeScript('return ' + tippe(gang)); if (!t) break; gang.push(t); await warte(5500); await d.switchTo().defaultContent(); await bild(`${s.id}-g${i}`); await tief(); }
+      for (let i = 1; i <= 5; i++) { let t; try { t = await d.executeScript('return ' + tippe(gang)); } catch (e) { console.log('Tippen neu', s.id, e.name); await tief(); t = await d.executeScript('return ' + tippe(gang)); } if (!t) break; gang.push(t); await warte(5500); await d.switchTo().defaultContent(); await bild(`${s.id}-g${i}`); await tief(); }
     } catch (e) { // Verliert der Treiber den Rahmen, geht die Seite frisch auf. Die Bilder bis dahin bleiben.
       gangfehler = e.name + ' nach «' + gang.at(-1) + '»'; await d.switchTo().defaultContent().catch(() => 0); await d.get(s.url); await warte(8000); await tief();
     }
