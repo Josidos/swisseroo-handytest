@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { Builder, By } from 'selenium-webdriver';
-import { seiten, warte, lange, messen, knopfKlick, kontakt, ordner, melde } from './seiten.mjs';
+import { seiten, warte, lange, messen, tippe, knopfKlick, kontakt, ordner, melde } from './seiten.mjs';
 const sim = process.env.SIM;
 const geraet = n => execFileSync('xcrun', ['simctl', 'io', sim, 'screenshot', `${ordner}/${n}.png`], { stdio: 'ignore' });
 const bild = async n => writeFileSync(`${ordner}/${n}.png`, Buffer.from(await d.takeScreenshot(), 'base64'));
@@ -43,10 +43,13 @@ for (const s of await seiten()) {
     await d.executeScript('scrollTo(0, document.documentElement.scrollHeight * .5)'); await warte(2500); await d.switchTo().defaultContent(); await bild(`${s.id}-2`); await tief(); // nach einem Bild den Rahmen neu betreten, sonst meldet Safari «no such window»
     // Messprobe auf der echten Seite: probe/<id>.js misst und ändert nur im Browser des Simulators.
     if (existsSync(`probe/${s.id}.js`)) { melde({ id: s.id + '-probe', ...await d.executeScript(readFileSync(`probe/${s.id}.js`, 'utf8')) }); await warte(1500); await d.switchTo().defaultContent(); await bild(`${s.id}-probe`); await tief(); }
+    const gang = [];
+    if (!s.id.startsWith('start') && /\/demo\//.test(s.url)) { await d.executeScript('scrollTo(0, 0)');
+      for (let i = 1; i <= 5; i++) { const t = await d.executeScript('return ' + tippe(gang)); if (!t) break; gang.push(t); await warte(5500); await d.switchTo().defaultContent(); await bild(`${s.id}-g${i}`); await tief(); } }
     let k = s.id.startsWith('start') ? '' : await d.executeScript('return ' + knopfKlick);
     for (let i = n; !k && i > 0 && !s.id.startsWith('start'); i--) { await d.switchTo().defaultContent(); for (let j = 1; j < i; j++) { const f = await d.findElements(By.css('iframe')); await d.switchTo().frame(f[f.length - 1]); } k = await d.executeScript('return ' + knopfKlick); }
     await warte(7000); await d.switchTo().defaultContent(); await bild(`${s.id}-3`); const ziel = await d.executeScript('return ' + kontakt);
-    melde({ id: s.id, laden, ...m, knopf: k ? JSON.parse(k) : null, ziel, danach: (await d.getCurrentUrl()).replace('https://swisseroo.ch', '') });
+    melde({ id: s.id, laden, ...m, gang, knopf: k ? JSON.parse(k) : null, ziel, danach: (await d.getCurrentUrl()).replace('https://swisseroo.ch', '') });
   } catch (e) { try { geraet(`${s.id}-fehler`); } catch {} melde({ id: s.id, abbruch: e.name + ' ' + e.message.slice(0, 250) }); await d.quit().catch(() => 0); await warte(3000); await auf().catch(e => console.log('Neustart', e.message)); }
 }
 await d.quit().catch(() => 0); process.exit(0);

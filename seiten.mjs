@@ -29,6 +29,13 @@ export const knopf = `(() => { const e = [...document.querySelectorAll('button,a
 export const knopfKlick = knopf.replace("return JSON", "setTimeout(() => e.click(), 150); return JSON");
 // Abstand des Abschnitts Kontakt oder Offerte vom oberen Bildrand, nach dem Tippen auf «Anfrage»
 export const kontakt = `(() => { const e = location.hash && document.querySelector(location.hash); return e ? Math.round(e.getBoundingClientRect().top) : null; })()`;
+// Rundgang: tippt der Reihe nach auf die wichtigsten Knöpfe der Tour, jeden nur einmal. Danach je ein Bild für den Bildprüfer.
+export const tippe = gehabt => `(() => { const weg = ${JSON.stringify(gehabt)}, sicht = e => { const r = e.getBoundingClientRect(); if (r.width < 8 || r.height < 8 || r.right < 4 || r.left > innerWidth - 4) return false; const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.pointerEvents !== 'none' && +s.opacity > .1 && !e.disabled; };
+  const name = e => (e.innerText || e.getAttribute('aria-label') || e.title || '').trim().replace(/\\s+/g, ' ').slice(0, 40);
+  const alle = [...document.querySelectorAll('button,[role=button],a[href^="#"],a[href*="/tour/"]')].filter(e => sicht(e) && name(e) && !weg.includes(name(e)) && !/anfrag|kontakt|e-mail|anruf|vollbild|menü|^(de|fr|it|en)$|teilen|pdf|\\bton\\b|zurück|schliessen|^[×✕⛶]$/i.test(name(e)) && weg.filter(w => w.split(' ')[0] === name(e).split(' ')[0]).length < 2);
+  const rang = e => { const n = name(e); return /betreten|starten|eintreten|entdecken|los/i.test(n) ? 0 : /drehen|weiter|nächst/i.test(n) ? 1 : /etage|geschoss|raum|räume|wohnung|galerie|grundriss|tag|nacht/i.test(n) ? 2 : 3; };
+  const offen = document.querySelector('dialog[open]'), wahl = alle.filter(e => !offen || offen.contains(e)).sort((a, b) => rang(a) - rang(b))[0];
+  if (!wahl) return ''; wahl.scrollIntoView({ block: 'nearest' }); setTimeout(() => wahl.click(), 120); return name(wahl); })()`;
 export const ordner = `aus/${process.env.GERAET || 'geraet'}`;
 mkdirSync(ordner, { recursive: true });
 const zeilen = [];
