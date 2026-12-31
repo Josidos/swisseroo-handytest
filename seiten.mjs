@@ -6,7 +6,10 @@ export async function seiten() {
   const liste = alle.filter(u => /\/(demo|projekte)\//.test(u) && !/\/(fr|it|en)\//.test(u));
   liste.unshift('https://swisseroo.ch/', ...['fr', 'it', 'en'].map(l => `https://swisseroo.ch/${l}/`));
   const [i, n] = (process.env.TEIL || '0/1').split('/').map(Number);
-  return liste.filter((_, k) => k % n === i).map(url => {
+  // NUR="sonnenried,sonnenried" testet nur diese Seiten, auch mehrfach.
+  const nur = (process.env.NUR || '').split(',').filter(Boolean);
+  const wahl = nur.length ? nur.map(x => liste.find(u => u.endsWith('/' + x + '/'))).filter(Boolean) : liste.filter((_, k) => k % n === i);
+  return wahl.map(url => {
     const t = new URL(url).pathname.split('/').filter(Boolean);
     return { url, id: t.length ? t[t.length - 1] : 'start-de', lang: /^(fr|it|en)$/.test(t[0]) };
   }).map(s => ({ ...s, id: s.lang ? 'start-' + s.id : s.id }));

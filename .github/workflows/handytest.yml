@@ -37,7 +37,7 @@ jobs:
     if: ${{ !contains(github.event.head_commit.message, '[ablegen ') }}
     runs-on: macos-26
     timeout-minutes: 90
-    env: { TEIL: '0/1', GERAET: iphone-simulator, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+    env: { TEIL: '0/1', GERAET: iphone-simulator, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1', TEXT: '${{ github.event.head_commit.message }}' }
     steps:
       - uses: actions/checkout@v7
       - run: npm install --ignore-scripts --no-audit --no-fund
@@ -52,6 +52,7 @@ jobs:
           sudo safaridriver --enable
       - run: |
           mkdir -p aus/iphone-simulator
+          export NUR=$(printf '%s' "$TEXT" | sed -n 's/.*\[seiten \([a-z0-9,-]*\)\].*/\1/p' | head -1)
           safaridriver -p 5555 > aus/iphone-simulator/treiber.txt 2>&1 & sleep 4
           set -o pipefail; node iphone.mjs 2>&1 | tee aus/iphone-simulator/protokoll.txt
       - if: always()
