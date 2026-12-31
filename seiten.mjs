@@ -28,7 +28,7 @@ export const knopf = `(() => { const e = [...document.querySelectorAll('button,a
   return JSON.stringify({ text: e.textContent.trim().slice(0, 40), b: Math.round(r.width), h: Math.round(r.height) }); })()`;
 export const knopfKlick = knopf.replace("return JSON", "setTimeout(() => e.click(), 150); return JSON");
 // Abstand des Abschnitts Kontakt oder Offerte vom oberen Bildrand, nach dem Tippen auf «Anfrage»
-export const kontakt = `(() => { const e = location.hash && document.querySelector(location.hash); return e ? Math.round(e.getBoundingClientRect().top) : null; })()`;
+export const kontakt = `(() => { const e = location.hash && document.getElementById(location.hash.slice(1)); return e ? Math.round(e.getBoundingClientRect().top) : null; })()`;
 // Rundgang: tippt der Reihe nach auf die wichtigsten Knöpfe der Tour, jeden nur einmal. Danach je ein Bild für den Bildprüfer.
 export const tippe = gehabt => `(() => { const weg = ${JSON.stringify(gehabt)}, sicht = e => { const r = e.getBoundingClientRect(); if (r.width < 8 || r.height < 8 || r.right < 4 || r.left > innerWidth - 4) return false; const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.pointerEvents !== 'none' && +s.opacity > .1 && !e.disabled; };
   const name = e => (e.innerText || e.getAttribute('aria-label') || e.title || '').trim().replace(/\\s+/g, ' ').slice(0, 40);
