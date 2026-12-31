@@ -10,9 +10,16 @@ const auf = async () => { d = await new Builder().usingServer('http://127.0.0.1:
 // Safari einmal von Hand öffnen: der erste Start dauert im frischen Simulator oft länger, als der Treiber wartet.
 const safari = (...a) => { try { execFileSync('xcrun', ['simctl', ...a], { stdio: 'inherit', timeout: 180000 }); } catch (e) { console.log('Safari', a[0], e.message); } };
 safari('openurl', sim, 'https://swisseroo.ch/'); await warte(45000); geraet('safari-vorab'); safari('terminate', sim, 'com.apple.mobilesafari'); await warte(5000);
-for (let i = 1; ; i++) try { await auf(); break; } catch (e) { console.log('Sitzung', i, e.name, e.message); try { geraet('sitzung-' + i); } catch {} if (i === 8) process.exit(1); safari('openurl', sim, 'https://swisseroo.ch/'); await warte(30000); }
+// Langsame Macs bei GitHub: jeder Versuch hat drei Minuten. Danach Treiber und Simulator neu starten, nach vier Versuchen abbrechen statt bis zum Zeitlimit hängen.
+const frist = (p, ms) => { let u; return Promise.race([p, new Promise((_, x) => { u = setTimeout(() => x(new Error('Frist ' + ms / 1000 + ' s')), ms); })]).finally(() => clearTimeout(u)); };
+for (let i = 1; ; i++) try { await frist(auf(), 180000); break; } catch (e) {
+  console.log('Sitzung', i, e.name, e.message); if (i === 4) { console.log('Safari startet auf diesem Mac nicht'); process.exit(1); }
+  try { execFileSync('killall', ['safaridriver'], { stdio: 'ignore' }); } catch {}
+  safari('shutdown', sim); await warte(5000); safari('boot', sim); safari('bootstatus', sim); await warte(20000);
+  spawn('safaridriver', ['-p', '5555'], { stdio: 'ignore', detached: true }).unref(); await warte(4000);
+  safari('openurl', sim, 'https://swisseroo.ch/'); await warte(30000); safari('terminate', sim, 'com.apple.mobilesafari'); await warte(5000); }
 const neustart = async () => { for (let i = 1; i <= 5; i++) { try { execFileSync('killall', ['safaridriver'], { stdio: 'ignore' }); } catch {} safari('terminate', sim, 'com.apple.mobilesafari'); await warte(4000 * i);
-  spawn('safaridriver', ['-p', '5555'], { stdio: 'ignore', detached: true }).unref(); await warte(4000); try { await auf(); return; } catch (e) { console.log('Neustart', i, e.message); } } console.log('Kein Safari mehr, Lauf beendet'); process.exit(1); };
+  spawn('safaridriver', ['-p', '5555'], { stdio: 'ignore', detached: true }).unref(); await warte(4000); try { await frist(auf(), 180000); return; } catch (e) { console.log('Neustart', i, e.message); } } console.log('Kein Safari mehr, Lauf beendet'); process.exit(1); };
 // Safari verliert nach einem Bild manchmal den Rahmen («no such window»), obwohl die Seite läuft. Darum bis zu vier Versuche mit Pause.
 const tief = async () => { for (let v = 1; ; v++) try { await d.switchTo().defaultContent(); let n = 0; for (; n < 4; n++) { const f = await d.findElements(By.css('iframe')); if (!f.length) break; await d.switchTo().frame(f[f.length - 1]); } await d.executeScript('return 1'); return n; } catch (e) { if (v === 4) throw e; console.log('Rahmen verloren, Versuch', v, e.name); await warte(2500 * v); } };
 // Übergänge als Film des Simulators, dazu die längsten Bildabstände. Der Simulator rechnet ohne Grafikkarte: gut für Ablauf und Lage, nicht für Flüssigkeit.
@@ -37,9 +44,9 @@ if (!process.env.NUR) await filmen('film-aureve', 'https://josidos.github.io/swi
   ['kueche', klick('.ma-weiter')], ['bad', klick('.ma-weiter')], ['zurueck1', klick('#pano-back')], ['zurueck2', klick('#pano-back')], ['fassade', klick('#pano-back')]]);
 if (!process.env.NUR) await filmen('film-serralba', 'https://josidos.github.io/swisseroo-touren-3/tour/villa-serralba/ansicht.html?l=de#film-1', "document.querySelector('#film-1 video').ended", [
   ['flugzeug', klick('#film-1 .deck button')]]);
-// Hängt eine Seite, bricht der Wächter sie nach vier Minuten ab, statt den ganzen Lauf zu blockieren.
+// Hängt eine Seite, bricht der Wächter sie nach sieben Minuten ab, statt den ganzen Lauf zu blockieren.
 for (const s of await seiten()) {
-  const uhr = setTimeout(() => { console.log('Zeitgrenze', s.id); try { execFileSync('killall', ['safaridriver'], { stdio: 'ignore' }); } catch {} }, 240000);
+  const uhr = setTimeout(() => { console.log('Zeitgrenze', s.id); try { execFileSync('killall', ['safaridriver'], { stdio: 'ignore' }); } catch {} }, 420000);
   try {
     await d.switchTo().defaultContent(); const t0 = Date.now(); await d.get(s.url); const laden = Date.now() - t0;
     await warte(lange(s.id) ? 20000 : 9000); await bild(`${s.id}-1`);
