@@ -11,6 +11,8 @@ const auf = async () => { d = await new Builder().usingServer('http://127.0.0.1:
 const safari = (...a) => { try { execFileSync('xcrun', ['simctl', ...a], { stdio: 'inherit', timeout: 180000 }); } catch (e) { console.log('Safari', a[0], e.message); } };
 safari('openurl', sim, 'https://swisseroo.ch/'); await warte(45000); geraet('safari-vorab'); safari('terminate', sim, 'com.apple.mobilesafari'); await warte(5000);
 for (let i = 1; ; i++) try { await auf(); break; } catch (e) { console.log('Sitzung', i, e.name, e.message); try { geraet('sitzung-' + i); } catch {} if (i === 8) process.exit(1); safari('openurl', sim, 'https://swisseroo.ch/'); await warte(30000); }
+const neustart = async () => { for (let i = 1; i <= 5; i++) { try { execFileSync('killall', ['safaridriver'], { stdio: 'ignore' }); } catch {} safari('terminate', sim, 'com.apple.mobilesafari'); await warte(4000 * i);
+  spawn('safaridriver', ['-p', '5555'], { stdio: 'ignore', detached: true }).unref(); await warte(4000); try { await auf(); return; } catch (e) { console.log('Neustart', i, e.message); } } console.log('Kein Safari mehr, Lauf beendet'); process.exit(1); };
 const tief = async () => { await d.switchTo().defaultContent(); let n = 0; for (; n < 4; n++) { const f = await d.findElements(By.css('iframe')); if (!f.length) break; await d.switchTo().frame(f[f.length - 1]); } return n; };
 // Übergänge als Film des Simulators, dazu die längsten Bildabstände. Der Simulator rechnet ohne Grafikkarte: gut für Ablauf und Lage, nicht für Flüssigkeit.
 async function filmen(name, url, fertig, schritte) {
@@ -34,7 +36,9 @@ if (!process.env.NUR) await filmen('film-aureve', 'https://josidos.github.io/swi
   ['kueche', klick('.ma-weiter')], ['bad', klick('.ma-weiter')], ['zurueck1', klick('#pano-back')], ['zurueck2', klick('#pano-back')], ['fassade', klick('#pano-back')]]);
 if (!process.env.NUR) await filmen('film-serralba', 'https://josidos.github.io/swisseroo-touren-3/tour/villa-serralba/ansicht.html?l=de#film-1', "document.querySelector('#film-1 video').ended", [
   ['flugzeug', klick('#film-1 .deck button')]]);
+// Hängt eine Seite, bricht der Wächter sie nach vier Minuten ab, statt den ganzen Lauf zu blockieren.
 for (const s of await seiten()) {
+  const uhr = setTimeout(() => { console.log('Zeitgrenze', s.id); try { execFileSync('killall', ['safaridriver'], { stdio: 'ignore' }); } catch {} }, 240000);
   try {
     await d.switchTo().defaultContent(); const t0 = Date.now(); await d.get(s.url); const laden = Date.now() - t0;
     await warte(lange(s.id) ? 20000 : 9000); await bild(`${s.id}-1`);
@@ -43,13 +47,18 @@ for (const s of await seiten()) {
     await d.executeScript('scrollTo(0, document.documentElement.scrollHeight * .5)'); await warte(2500); await d.switchTo().defaultContent(); await bild(`${s.id}-2`); await tief(); // nach einem Bild den Rahmen neu betreten, sonst meldet Safari «no such window»
     // Messprobe auf der echten Seite: probe/<id>.js misst und ändert nur im Browser des Simulators.
     if (existsSync(`probe/${s.id}.js`)) { melde({ id: s.id + '-probe', ...await d.executeScript(readFileSync(`probe/${s.id}.js`, 'utf8')) }); await warte(1500); await d.switchTo().defaultContent(); await bild(`${s.id}-probe`); await tief(); }
-    const gang = [];
-    if (!s.id.startsWith('start') && /\/demo\//.test(s.url)) { await d.executeScript('scrollTo(0, 0)');
-      for (let i = 1; i <= 5; i++) { const t = await d.executeScript('return ' + tippe(gang)); if (!t) break; gang.push(t); await warte(5500); await d.switchTo().defaultContent(); await bild(`${s.id}-g${i}`); await tief(); } }
+    const gang = []; let gangfehler;
+    if (!s.id.startsWith('start') && /\/demo\//.test(s.url)) try {
+      await tief(); await d.executeScript('scrollTo(0, 0)');
+      for (let i = 1; i <= 5; i++) { const t = await d.executeScript('return ' + tippe(gang)); if (!t) break; gang.push(t); await warte(5500); await d.switchTo().defaultContent(); await bild(`${s.id}-g${i}`); await tief(); }
+    } catch (e) { // Verliert der Treiber den Rahmen, geht die Seite frisch auf. Die Bilder bis dahin bleiben.
+      gangfehler = e.name + ' nach «' + gang.at(-1) + '»'; await d.switchTo().defaultContent().catch(() => 0); await d.get(s.url); await warte(8000); await tief();
+    }
     let k = s.id.startsWith('start') ? '' : await d.executeScript('return ' + knopfKlick);
     for (let i = n; !k && i > 0 && !s.id.startsWith('start'); i--) { await d.switchTo().defaultContent(); for (let j = 1; j < i; j++) { const f = await d.findElements(By.css('iframe')); await d.switchTo().frame(f[f.length - 1]); } k = await d.executeScript('return ' + knopfKlick); }
     await warte(7000); await d.switchTo().defaultContent(); await bild(`${s.id}-3`); const ziel = await d.executeScript('return ' + kontakt);
-    melde({ id: s.id, laden, ...m, gang, knopf: k ? JSON.parse(k) : null, ziel, danach: (await d.getCurrentUrl()).replace('https://swisseroo.ch', '') });
-  } catch (e) { try { geraet(`${s.id}-fehler`); } catch {} melde({ id: s.id, abbruch: e.name + ' ' + e.message.slice(0, 250) }); await d.quit().catch(() => 0); await warte(3000); await auf().catch(e => console.log('Neustart', e.message)); }
+    melde({ id: s.id, laden, ...m, gang, gangfehler, knopf: k ? JSON.parse(k) : null, ziel, danach: (await d.getCurrentUrl()).replace('https://swisseroo.ch', '') });
+  } catch (e) { try { geraet(`${s.id}-fehler`); } catch {} melde({ id: s.id, abbruch: e.name + ' ' + e.message.slice(0, 250) }); await d.quit().catch(() => 0); await warte(3000); await neustart(); }
+  clearTimeout(uhr);
 }
 await d.quit().catch(() => 0); process.exit(0);
