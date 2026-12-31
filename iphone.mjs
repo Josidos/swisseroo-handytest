@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { Builder, By } from 'selenium-webdriver';
 import { seiten, warte, lange, messen, knopfKlick, kontakt, ordner, melde } from './seiten.mjs';
 const sim = process.env.SIM;
@@ -41,6 +41,8 @@ for (const s of await seiten()) {
     const n = await tief(); const m = await d.executeScript('return ' + messen);
     const fehlertext = await d.executeScript("const t = document.body.innerText, f = document.querySelector('[data-fehler]'); return f ? 'FEHLER ' + f.dataset.fehler : /Unexpected Application Error|Hey developer|Etwas ist schief|konnte nicht geladen werden/.test(t) ? t.slice(0, 900) : ''"); if (fehlertext) { m.fehlertext = fehlertext; await d.executeScript('scrollTo(0, 0)'); await bild(`${s.id}-absturz`); }
     await d.executeScript('scrollTo(0, document.documentElement.scrollHeight * .5)'); await warte(2500); await d.switchTo().defaultContent(); await bild(`${s.id}-2`); await tief(); // nach einem Bild den Rahmen neu betreten, sonst meldet Safari «no such window»
+    // Messprobe auf der echten Seite: probe/<id>.js misst und ändert nur im Browser des Simulators.
+    if (existsSync(`probe/${s.id}.js`)) { melde({ id: s.id + '-probe', ...await d.executeScript(readFileSync(`probe/${s.id}.js`, 'utf8')) }); await warte(1500); await d.switchTo().defaultContent(); await bild(`${s.id}-probe`); await tief(); }
     let k = s.id.startsWith('start') ? '' : await d.executeScript('return ' + knopfKlick);
     for (let i = n; !k && i > 0 && !s.id.startsWith('start'); i--) { await d.switchTo().defaultContent(); for (let j = 1; j < i; j++) { const f = await d.findElements(By.css('iframe')); await d.switchTo().frame(f[f.length - 1]); } k = await d.executeScript('return ' + knopfKlick); }
     await warte(7000); await d.switchTo().defaultContent(); await bild(`${s.id}-3`); const ziel = await d.executeScript('return ' + kontakt);
