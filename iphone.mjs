@@ -39,11 +39,16 @@ async function filmen(name, url, fertig, schritte) {
   film?.kill('SIGINT'); await warte(6000);
 }
 const klick = s => `document.querySelector('${s}').click()`;
-if (!process.env.NUR) await filmen('film-aureve', 'https://josidos.github.io/swisseroo-touren-4/tour/maison-aureve/index.html?l=de', "(()=>{const s=__experience.state;return !s.entering&&!s.transitioning&&s.stage!=='video'&&s.stage!=='intro'})()", [
+const nur = (process.env.NUR || '').split(','), dabei = id => !process.env.NUR || nur.includes(id);
+if (dabei('maison-aureve')) await filmen('film-aureve', 'https://josidos.github.io/swisseroo-touren-4/tour/maison-aureve/index.html?l=de', "(()=>{const s=__experience.state;return !s.entering&&!s.transitioning&&s.stage!=='video'&&s.stage!=='intro'})()", [
   ['vorspann', klick('#intro-cta')], ['karte', klick('.floor-rail-btn[data-level="3"]')], ['eintritt', klick('[data-enter]')],
   ['kueche', klick('.ma-weiter')], ['bad', klick('.ma-weiter')], ['zurueck1', klick('#pano-back')], ['zurueck2', klick('#pano-back')], ['fassade', klick('#pano-back')]]);
-if (!process.env.NUR) await filmen('film-serralba', 'https://josidos.github.io/swisseroo-touren-3/tour/villa-serralba/ansicht.html?l=de#film-1', "document.querySelector('#film-1 video').ended", [
+if (dabei('villa-serralba')) await filmen('film-serralba', 'https://josidos.github.io/swisseroo-touren-3/tour/villa-serralba/ansicht.html?l=de#film-1', "document.querySelector('#film-1 video').ended", [
   ['flugzeug', klick('#film-1 .deck button')]]);
+// Hochhaus-Wohnung: Grundriss öffnen und schliessen, Infofeld öffnen und bis unten scrollen, Raum wechseln.
+for (const [id, wohnung] of [['lindenquai', 't1-16/T1-1601'], ['sonnenried', '28/2801']]) if (nur.includes(id)) await filmen('plan-' + id, `https://josidos.github.io/swisseroo-touren-1/tour/${id}/?l=de#blick/floors/${wohnung}`, "!!document.querySelector('.hoch-plan-knopf')", [
+  ['start', '0'], ['offen', klick('.hoch-plan-knopf')], ['zu', klick('.hoch-plan-zu')], ['info', klick('.walk__tools>*')],
+  ['infounten', "document.querySelector('.walk__info').scrollTop=99999"], ['infozu', klick('.walk__tools>*')], ['plan2', klick('.hoch-plan-knopf')], ['raum', klick('.walk__stop:not(.is-here)')]]);
 // Hängt eine Seite, bricht der Wächter sie nach sieben Minuten ab, statt den ganzen Lauf zu blockieren.
 for (const s of await seiten()) {
   const uhr = setTimeout(() => { console.log('Zeitgrenze', s.id); try { execFileSync('killall', ['safaridriver'], { stdio: 'ignore' }); } catch {} }, 420000);
