@@ -40,7 +40,7 @@ for (const s of await seiten()) {
     await warte(lange(s.id) ? 20000 : 9000); await bild(`${s.id}-1`);
     const n = await tief(); const m = await d.executeScript('return ' + messen);
     const fehlertext = await d.executeScript("const t = document.body.innerText, f = document.querySelector('[data-fehler]'); return f ? 'FEHLER ' + f.dataset.fehler : /Unexpected Application Error|Hey developer|Etwas ist schief|konnte nicht geladen werden/.test(t) ? t.slice(0, 900) : ''"); if (fehlertext) { m.fehlertext = fehlertext; await d.executeScript('scrollTo(0, 0)'); await bild(`${s.id}-absturz`); }
-    await d.executeScript('scrollTo(0, document.documentElement.scrollHeight * .5)'); await warte(2500); await bild(`${s.id}-2`);
+    await d.executeScript('scrollTo(0, document.documentElement.scrollHeight * .5)'); await warte(2500); await d.switchTo().defaultContent(); await bild(`${s.id}-2`); await tief(); // nach einem Bild den Rahmen neu betreten, sonst meldet Safari «no such window»
     let k = s.id.startsWith('start') ? '' : await d.executeScript('return ' + knopfKlick);
     for (let i = n; !k && i > 0 && !s.id.startsWith('start'); i--) { await d.switchTo().defaultContent(); for (let j = 1; j < i; j++) { const f = await d.findElements(By.css('iframe')); await d.switchTo().frame(f[f.length - 1]); } k = await d.executeScript('return ' + knopfKlick); }
     await warte(7000); await d.switchTo().defaultContent(); await bild(`${s.id}-3`); const ziel = await d.executeScript('return ' + kontakt);
