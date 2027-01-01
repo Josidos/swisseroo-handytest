@@ -10,7 +10,10 @@ const holen = (name, sha) => {
   g('clone', '-q', '--filter=blob:none', '--no-checkout', 'https://github.com/Josidos/swisseroo-touren-4.git', `stand/${name}`);
   g('-C', `stand/${name}`, 'sparse-checkout', 'set', 'tour/maison-aureve', 'tour/_s'); g('-C', `stand/${name}`, 'checkout', '-q', sha);
 };
+let halten = false; const offen = [];
 const server = () => createServer((q, a) => {
+  // Für den Abbruchtest: Einflugfilme zurückhalten, als käme die Leitung nicht nach.
+  if (halten && /entry-\d/.test(q.url)) { offen.push(a); return; }
   let p = 'stand' + decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
   if (p.includes('..') || !existsSync(p) || statSync(p).isDirectory()) { a.writeHead(404); return a.end(); }
   const n = statSync(p).size, k = { 'content-type': TYP[extname(p)] || 'application/octet-stream', 'cache-control': 'no-store', 'accept-ranges': 'bytes' }, m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || '');
@@ -38,4 +41,27 @@ export async function aureve(d, sim, text) {
     } catch (e) { melde({ id: name, abbruch: e.message.slice(0, 250) }); }
     film?.kill('SIGINT'); await warte(5000);
   }
+}
+
+// Abbruch beim Laden: «[abbruch sha=<sha>]». Filme zurückhalten, eintreten, Zurück antippen, Filme freigeben, nochmals eintreten.
+export async function abbruch(d, sim, text) {
+  holen('ab', /\[abbruch sha=([0-9a-f]+)\]/.exec(text)[1]); const s = server();
+  for (let i = 1; i <= 4; i++) try {
+    const name = `abbruch-${i}`, etage = i % 2 ? 3 : 1, lang = ['de', 'fr', 'it', 'en'][i - 1]; halten = true;
+    await d.get(`http://127.0.0.1:8901/ab/tour/maison-aureve/index.html?l=${lang}`); await warte(9000);
+    await d.executeScript(klick('#intro-cta')); await warte(700); for (let t = Date.now(); Date.now() - t < 60000 && !(await d.executeScript(ruhig));) await warte(250);
+    await d.executeScript(klick(`.floor-rail-btn[data-level="${etage}"]`)); await warte(3000);
+    await d.executeScript(klick('[data-enter]')); await warte(2000);
+    const sicht = await d.executeScript("const k=document.getElementById('ma-zurueck'),r=k.getBoundingClientRect();return {knopf:!k.hidden,text:k.textContent,hoehe:r.height,frei:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===k}");
+    execFileSync('xcrun', ['simctl', 'io', sim, 'screenshot', `${ordner}/${name}-laden.png`], { stdio: 'ignore' });
+    const ms = await d.executeScript("const t=performance.now();document.getElementById('ma-zurueck').click();return Math.round(performance.now()-t)"); await warte(1500);
+    const danach = await d.executeScript("const s=__experience.state,k=document.querySelector('[data-enter]');return {stufe:s.stage,tritt:!!s.entering,karte:!!k&&k.checkVisibility({opacityProperty:true})}");
+    execFileSync('xcrun', ['simctl', 'io', sim, 'screenshot', `${ordner}/${name}-karte.png`], { stdio: 'ignore' });
+    halten = false; offen.splice(0).forEach(a => a.destroy());
+    const t = Date.now(); await d.executeScript(spur + ';' + klick('[data-enter]')); await warte(700); let da = false;
+    while (Date.now() - t < 70000 && !(da = await d.executeScript(ruhig))) await warte(250);
+    const p = await d.executeScript('return S');
+    melde({ id: name, etage, ...sicht, abbruchMs: ms, ...danach, neuFertig: da, neuDauer: Date.now() - t, filmEnde: Math.max(...p.map(x => x[1])), stufeNeu: await d.executeScript('return __experience.state.stage') });
+  } catch (e) { melde({ id: `abbruch-${i}`, abbruch: e.message.slice(0, 250) }); }
+  halten = false; s.close(); s.closeAllConnections?.();
 }
