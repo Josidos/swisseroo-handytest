@@ -49,6 +49,9 @@ if (dabei('villa-serralba')) await filmen('film-serralba', 'https://josidos.gith
 for (const [id, wohnung] of [['lindenquai', 't1-16/T1-1601'], ['sonnenried', '28/2801']]) if (nur.includes(id)) await filmen('plan-' + id, `https://josidos.github.io/swisseroo-touren-1/tour/${id}/?l=de#blick/floors/${wohnung}`, "!!document.querySelector('.hoch-plan-knopf')", [
   ['start', '0'], ['offen', klick('.hoch-plan-knopf')], ['zu', klick('.hoch-plan-zu')], ['info', klick('.walk__tools>*')],
   ['infounten', "document.querySelector('.walk__info').scrollTop=99999"], ['infozu', klick('.walk__tools>*')], ['plan2', klick('.hoch-plan-knopf')], ['raum', klick('.walk__stop:not(.is-here)')]]);
+// Sonnenried, Balkon der Wohnung 2003: öffnen und wieder in einen Raum wechseln.
+if (nur.includes('sonnenried')) await filmen('balkon-sonnenried', 'https://josidos.github.io/swisseroo-touren-1/tour/sonnenried/?l=de#blick/floors/20/2003', "!!document.querySelector('.walk__stop')", [
+  ['start', '0'], ['balkon', klick('.walk__stop[aria-label="Balkon"]')], ['zurueck', klick('.walk__stop:not([aria-label="Balkon"])')]]);
 // Hängt eine Seite, bricht der Wächter sie nach sieben Minuten ab, statt den ganzen Lauf zu blockieren.
 for (const s of await seiten()) {
   const uhr = setTimeout(() => { console.log('Zeitgrenze', s.id); try { execFileSync('killall', ['safaridriver'], { stdio: 'ignore' }); } catch {} }, 420000);
