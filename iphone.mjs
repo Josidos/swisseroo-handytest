@@ -22,6 +22,7 @@ const neustart = async () => { for (let i = 1; i <= 5; i++) { try { execFileSync
   spawn('safaridriver', ['-p', '5555'], { stdio: 'ignore', detached: true }).unref(); await warte(4000); try { await frist(auf(), 180000); return; } catch (e) { console.log('Neustart', i, e.message); } } console.log('Kein Safari mehr, Lauf beendet'); process.exit(1); };
 // Safari verliert nach einem Bild manchmal den Rahmen («no such window»), obwohl die Seite läuft. Darum bis zu vier Versuche mit Pause.
 const tief = async () => { for (let v = 1; ; v++) try { await d.switchTo().defaultContent(); let n = 0; for (; n < 4; n++) { const f = await d.findElements(By.css('iframe')); if (!f.length) break; await d.switchTo().frame(f[f.length - 1]); } await d.executeScript('return 1'); return n; } catch (e) { if (v === 4) throw e; console.log('Rahmen verloren, Versuch', v, e.name); await warte(2500 * v); } };
+if (/\[aureve /.test(process.env.TEXT || '')) { await (await import('./aureve.mjs')).aureve(d, sim, process.env.TEXT); await d.quit().catch(() => 0); process.exit(0); }
 // Übergänge als Film des Simulators, dazu die längsten Bildabstände. Der Simulator rechnet ohne Grafikkarte: gut für Ablauf und Lage, nicht für Flüssigkeit.
 async function filmen(name, url, fertig, schritte) {
   let film;
