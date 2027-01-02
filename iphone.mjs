@@ -34,7 +34,7 @@ async function filmen(name, url, fertig, schritte) {
     for (const [n, js] of schritte) {
       await d.executeScript('G.length=0;' + js); const t = Date.now(); await warte(800); let da = false;
       while (Date.now() - t < 60000 && !(da = await d.executeScript('return ' + fertig))) await warte(300);
-      const g = await d.executeScript('return G.slice(1)'); melde({ id: `${name}-${n}`, dauer: Date.now() - t, fertig: da, laengster: Math.max(0, ...g), ueber50: g.filter(x => x > 50).length, bilder: g.length }); await warte(2500);
+      const g = await d.executeScript('return G.slice(1)'); melde({ id: `${name}-${n}`, dauer: Date.now() - t, fertig: da, erster: await d.executeScript('return G[0]'), zeiten: await d.executeScript('return window.Z||null'), laengster: Math.max(0, ...g), ueber50: g.filter(x => x > 50).length, bilder: g.length }); await warte(2500);
       await bild(`${name}-${n}`);
     }
   } catch (e) { melde({ id: name, abbruch: e.message.slice(0, 250) }); }
@@ -55,9 +55,11 @@ for (const [id, wohnung] of [['lindenquai', 't1-16/T1-1601'], ['sonnenried', '28
 if (nur.includes('sonnenried')) await filmen('balkon-sonnenried', 'https://josidos.github.io/swisseroo-touren-1/tour/sonnenried/?l=de#blick/floors/20/2003', "!!document.querySelector('.walk__stop')", [
   ['start', '0'], ['balkon', klick('.walk__stop[aria-label="Balkon"]')], ['zurueck', klick('.walk__stop:not([aria-label="Balkon"])')]]);
 // Angebotsseite: Punkt im Grundriss, drehen (auch während des Ladens), zweiter Raum, Film und zurück zum Plan.
+// Messuhr: Wie lange dauern Laden, Dekodieren und die einzelnen WebGL-Aufrufe beim ersten Raum? Zeiten in ms ab dem Tippen.
+const messuhr = `window.Z=[];{const t0=performance.now(),um=(o,n)=>{const f=o[n];o[n]=function(...x){const s=performance.now(),r=f.apply(this,x),ab=e=>Z.push([n,Math.round(s-t0),Math.round(performance.now()-s)]);r&&r.then?r.then(ab,ab):ab();return r}};um(HTMLCanvasElement.prototype,'getContext');um(HTMLImageElement.prototype,'decode');for(const n of ['compileShader','linkProgram','getProgramParameter','texImage2D','getError','drawArrays'])um(WebGLRenderingContext.prototype,n);new PerformanceObserver(l=>l.getEntries().forEach(e=>/360/.test(e.name)&&Z.push(['netz',Math.round(e.startTime-t0),Math.round(e.duration)]))).observe({type:'resource'});setTimeout(()=>Z.push(['uhr100',Math.round(performance.now()-t0),0]),100);}`;
 const lw = (a, dann = '') => `document.querySelector('#lw-beispiel').scrollIntoView();document.querySelector('[data-ansicht="${a}"]').click();${dann}`, rechts = klick('#rechts') + ';';
-if (nur.includes('letzte-wohnungen')) await filmen('angebot', 'https://swisseroo.ch/letzte-wohnungen/', "(()=>{const a=document.querySelector('[data-ansicht][aria-pressed=true]').dataset.ansicht,f=document.querySelector('#film');return a==='plan'?!document.querySelector('#plan').hidden:a==='film'?f.readyState>2&&!f.error:!/geladen/.test(document.querySelector('#hilfe').textContent)})()", [
-  ['punkt', "document.querySelector('#lw-beispiel').scrollIntoView();" + klick('.lw-punkt[data-raum="wohnen"]') + ';' + rechts + rechts], ['gedreht', rechts + rechts + rechts],
+if (nur.includes('letzte-wohnungen')) for (const nr of ['angebot', 'angebot2', 'angebot3']) await filmen(nr, 'https://swisseroo.ch/letzte-wohnungen/', "(()=>{const a=document.querySelector('[data-ansicht][aria-pressed=true]').dataset.ansicht,f=document.querySelector('#film');return a==='plan'?!document.querySelector('#plan').hidden:a==='film'?f.readyState>2&&!f.error:!/geladen/.test(document.querySelector('#hilfe').textContent)})()", [
+  ['punkt', messuhr + "document.querySelector('#lw-beispiel').scrollIntoView();" + klick('.lw-punkt[data-raum="wohnen"]') + ';' + rechts + rechts], ['gedreht', rechts + rechts + rechts],
   ['schlafen', lw('schlafen', rechts)], ['film', lw('film', "document.querySelector('#film').play().catch(()=>0);")], ['wohnen2', lw('wohnen')], ['plan', lw('plan')]]);
 // Hängt eine Seite, bricht der Wächter sie nach sieben Minuten ab, statt den ganzen Lauf zu blockieren.
 for (const s of await seiten()) {
