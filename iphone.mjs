@@ -54,6 +54,11 @@ for (const [id, wohnung] of [['lindenquai', 't1-16/T1-1601'], ['sonnenried', '28
 // Sonnenried, Balkon der Wohnung 2003: öffnen und wieder in einen Raum wechseln.
 if (nur.includes('sonnenried')) await filmen('balkon-sonnenried', 'https://josidos.github.io/swisseroo-touren-1/tour/sonnenried/?l=de#blick/floors/20/2003', "!!document.querySelector('.walk__stop')", [
   ['start', '0'], ['balkon', klick('.walk__stop[aria-label="Balkon"]')], ['zurueck', klick('.walk__stop:not([aria-label="Balkon"])')]]);
+// Angebotsseite: Punkt im Grundriss, drehen (auch während des Ladens), zweiter Raum, Film und zurück zum Plan.
+const lw = (a, dann = '') => `document.querySelector('#lw-beispiel').scrollIntoView();document.querySelector('[data-ansicht="${a}"]').click();${dann}`, rechts = klick('#rechts') + ';';
+if (nur.includes('letzte-wohnungen')) await filmen('angebot', 'https://swisseroo.ch/letzte-wohnungen/', "(()=>{const a=document.querySelector('[data-ansicht][aria-pressed=true]').dataset.ansicht,f=document.querySelector('#film');return a==='plan'?!document.querySelector('#plan').hidden:a==='film'?f.readyState>2&&!f.error:!/geladen/.test(document.querySelector('#hilfe').textContent)})()", [
+  ['punkt', "document.querySelector('#lw-beispiel').scrollIntoView();" + klick('.lw-punkt[data-raum="wohnen"]') + ';' + rechts + rechts], ['gedreht', rechts + rechts + rechts],
+  ['schlafen', lw('schlafen', rechts)], ['film', lw('film', "document.querySelector('#film').play().catch(()=>0);")], ['wohnen2', lw('wohnen')], ['plan', lw('plan')]]);
 // Hängt eine Seite, bricht der Wächter sie nach sieben Minuten ab, statt den ganzen Lauf zu blockieren.
 for (const s of await seiten()) {
   const uhr = setTimeout(() => { console.log('Zeitgrenze', s.id); try { execFileSync('killall', ['safaridriver'], { stdio: 'ignore' }); } catch {} }, 420000);
