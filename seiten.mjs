@@ -3,7 +3,7 @@ export const warte = ms => new Promise(r => setTimeout(r, ms));
 export async function seiten() {
   const x = await (await fetch('https://swisseroo.ch/sitemap.xml')).text();
   const alle = [...x.matchAll(/<loc>([^<]+)/g)].map(m => m[1]);
-  const liste = alle.filter(u => /\/(demo|projekte)\//.test(u) && !/\/(fr|it|en)\//.test(u));
+  const liste = alle.filter(u => /\/(demo|projekte|luxury)\//.test(u) && !/\/(fr|it|en)\//.test(u));
   liste.unshift('https://swisseroo.ch/', ...['fr', 'it', 'en'].map(l => `https://swisseroo.ch/${l}/`));
   const [i, n] = (process.env.TEIL || '0/1').split('/').map(Number);
   // NUR="sonnenried,sonnenried" testet nur diese Seiten, auch mehrfach.
